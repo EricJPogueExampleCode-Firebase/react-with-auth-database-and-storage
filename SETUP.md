@@ -78,18 +78,89 @@ Follow the prompts below:
 
 - **What file should be used for Storage Rules?** `storage.rules`
 
-## 6. Update Firestore and Storage Rules
+## 6. Update Firestore and Storage Security Rules
 
-Replace the Firestore and Storage rules in the local `firestore.rules` and `storage.rules` files with the rules provided in the README.
+This project uses Firebase Firestore and Storage with security rules for production use.
+The rules are managed locally and deployed to Firebase using the Firebase CLI.
 
-Then run the following commands to deploy the updated rules to Firebase:
+### Firestore Rules
+
+1. After running `firebase init` and selecting Firestore, the `firestore.rules` file is generated.
+2. Open `firestore.rules` and replace the default rules with:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      // Anyone signed in can read, but only the owner can write
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+```
+
+3. Deploy the Firestore rules:
 
 ```bash
 firebase deploy --only firestore:rules
+```
+
+### Storage Rules
+
+1. After running `firebase init` and selecting Storage, the `storage.rules` file is generated.
+2. Open `storage.rules` and replace the default rules with:
+
+```javascript
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Match files in the "uploads" folder, named with the user's UID
+    match /uploads/{userId}/{allPaths=**} {
+      // Only allow the user who owns the folder to read/write
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Deny all other access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
+```
+
+3. Deploy the Storage rules:
+
+```bash
 firebase deploy --only storage
 ```
 
+### Deploy Both Rules
+
+Alternatively, to deploy both Firestore and Storage rules at the same time, run:
+
+```bash
+firebase deploy --only firestore:rules,storage
+```
+
 This updates the rules in the Firebase Console to match the local rule files.
+
+After making changes to either rule file, run the appropriate deployment command again.
+
+### Important Notes
+
+- Make sure users are authenticated (Google Sign-In must be enabled for this app).
+- Files must be uploaded to the correct path: `uploads/{user.uid}/{fileName}`.
+- Firestore documents must follow the path: `users/{user.uid}`.
+- All authenticated users can read user documents in Firestore, but only the document owner can write to their own document.
+- Users can only read and write files in their own Storage folder.
 
 ## 7. Push Changes to GitHub
 
